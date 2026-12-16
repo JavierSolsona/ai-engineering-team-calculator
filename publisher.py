@@ -78,7 +78,7 @@ class PublishError(RuntimeError):
 
 
 def run(command: list[str], cwd: Path, *, check: bool = True, capture: bool = True) -> str:
-    result = subprocess.run(command, cwd=cwd, text=True, capture_output=capture)
+    result = subprocess.run(command, cwd=cwd, text=True, capture_output=capture, check=False)
     if check and result.returncode != 0:
         detail = (result.stderr or result.stdout or "").strip() if capture else ""
         raise PublishError(f"`{' '.join(command[:3])} …` failed (exit {result.returncode}).\n{detail}")
@@ -202,7 +202,7 @@ def remote_state(worktree: Path, branch: str) -> dict:
     """Is the branch on origin, and how many local commits aren't pushed?"""
     on_remote = bool(run(["git", "ls-remote", "--heads", "origin", branch], worktree))
     upstream = subprocess.run(
-        ["git", "rev-parse", "--abbrev-ref", "@{u}"], cwd=worktree, capture_output=True, text=True
+        ["git", "rev-parse", "--abbrev-ref", "@{u}"], cwd=worktree, capture_output=True, text=True, check=False
     )
     ahead = None
     if upstream.returncode == 0:
@@ -298,7 +298,7 @@ DIFF TO COMMIT:
     with tempfile.TemporaryDirectory() as empty_dir:  # nothing to see, nothing to touch
         result = subprocess.run(
             command, input=prompt, cwd=empty_dir, env=env, text=True,
-            capture_output=True, timeout=300,
+            capture_output=True, timeout=300, check=False,
         )
     if result.returncode != 0:
         raise PublishError(f"Claude draft failed (exit {result.returncode}): {result.stderr.strip()[:500]}")
@@ -555,7 +555,7 @@ def publish_repository(task: str, repository: str, *, manual: bool, base: str | 
             message_file = f.name
         try:
             print("\n$ git commit  (your hooks run now)")
-            result = subprocess.run(["git", "commit", "-F", message_file], cwd=worktree)
+            result = subprocess.run(["git", "commit", "-F", message_file], cwd=worktree, check=False)
         finally:
             os.unlink(message_file)
         if result.returncode != 0:
@@ -567,7 +567,7 @@ def publish_repository(task: str, repository: str, *, manual: bool, base: str | 
     commits_text = pushed_commits(worktree, branch)  # before the push moves origin/<branch>
     if need_push:
         print(f"\n$ git push -u origin {branch}  (your pre-push hook runs now)")
-        if subprocess.run(["git", "push", "-u", "origin", branch], cwd=worktree).returncode != 0:
+        if subprocess.run(["git", "push", "-u", "origin", branch], cwd=worktree, check=False).returncode != 0:
             raise PublishError(
                 "git push failed (see above). If the branch has new commits on GitHub, "
                 f"run `git pull` in {worktree}, then publish again."
@@ -598,7 +598,7 @@ def publish_repository(task: str, repository: str, *, manual: bool, base: str | 
             url = run(["gh", "pr", "comment", str(pr["number"]), "--repo", repo,
                        "--body-file", comment_file], worktree)
         except PublishError as error:
-            raise PublishError(f"The push succeeded, but posting the PR comment failed: {error}")
+            raise PublishError(f"The push succeeded, but posting the PR comment failed: {error}") from error
         finally:
             os.unlink(comment_file)
         print(f"Comment posted: {url}")

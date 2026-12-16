@@ -446,5 +446,5 @@ def list_tasks() -> None:
     header = ("Task", *REPOSITORIES, "Workspace", "Unfinished run")
     widths = [max(len(str(row[i])) for row in [header, *rows]) for i in range(len(header))]
     for row in [header, tuple("-" * w for w in widths), *rows]:
-        print("  ".join(str(cell).ljust(width) for cell, width in zip(row, widths)).rstrip())
+        print("  ".join(str(cell).ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip())
     print("\nClean one with: uv run python main.py clean --task <task> --dry-run   (then without --dry-run)")

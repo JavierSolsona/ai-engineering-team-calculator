@@ -22,6 +22,7 @@ import re
 import subprocess
 from pathlib import Path
 
+from git_utils import git_ok
 from team_config import TaskPaths
 
 PR_URL = re.compile(r"https://github\.com/([^/]+)/([^/]+)/pull/(\d+)")
@@ -51,7 +52,7 @@ class ReviewError(RuntimeError):
 
 
 def _run(command: list[str], cwd: Path | None = None) -> str:
-    result = subprocess.run(command, cwd=cwd, capture_output=True, text=True)
+    result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         raise ReviewError(f"Command failed: {' '.join(command[:4])} ...\n{result.stderr.strip()}")
     return result.stdout
@@ -130,12 +131,8 @@ def check_worktree_matches(worktree: Path, pr: dict) -> None:
     head = _run(["git", "rev-parse", "HEAD"], worktree).strip()
     if head == pr["headRefOid"]:
         return
-    pr_head_known = subprocess.run(
-        ["git", "cat-file", "-e", f"{pr['headRefOid']}^{{commit}}"], cwd=worktree
-    ).returncode == 0
-    if pr_head_known and subprocess.run(
-        ["git", "merge-base", "--is-ancestor", pr["headRefOid"], head], cwd=worktree
-    ).returncode == 0:
+    pr_head_known = git_ok(["cat-file", "-e", f"{pr['headRefOid']}^{{commit}}"], worktree)
+    if pr_head_known and git_ok(["merge-base", "--is-ancestor", pr["headRefOid"], head], worktree):
         raise ReviewError(
             f"{worktree} has commits that are not pushed to {pr['url']}. "
             f"Push them first (cd {worktree} && git push), so the review and the fix "

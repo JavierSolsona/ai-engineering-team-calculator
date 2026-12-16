@@ -19,7 +19,7 @@ import argparse
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from application_runner import (
@@ -34,7 +34,7 @@ from team_config import load_config, task_paths
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def _run_check(check: dict, paths, config: dict, log_dir: Path, timeout: float) -> dict:

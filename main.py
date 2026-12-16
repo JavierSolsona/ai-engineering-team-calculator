@@ -18,9 +18,9 @@ def start_task(task, description):
     try:
         create_workspace(task, description)
     except (WorkspaceError, GitError) as error:
-        raise SystemExit(f"\nERROR: {error}")
+        raise SystemExit(f"\nERROR: {error}") from None
     except KeyboardInterrupt:
-        raise SystemExit("\nCancelled.")
+        raise SystemExit("\nCancelled.") from None
 
 
 def launch_agent(task, role):
@@ -29,7 +29,7 @@ def launch_agent(task, role):
     try:
         run_developer(slugify(task), role)
     except AgentRunError as error:
-        raise SystemExit(f"\nERROR: {error}")
+        raise SystemExit(f"\nERROR: {error}") from None
 
 
 def clean_task(args):
@@ -43,9 +43,9 @@ def clean_task(args):
             clean(slugify(args.task), dry_run=args.dry_run, force=args.force,
                   keep_branches=args.keep_branches, records=args.records, yes=args.yes)
     except (CleanupError, GitError) as error:
-        raise SystemExit(f"\nERROR: {error}")
+        raise SystemExit(f"\nERROR: {error}") from None
     except KeyboardInterrupt:
-        raise SystemExit("\nCancelled.")
+        raise SystemExit("\nCancelled.") from None
 
 
 def publish_task(args):
@@ -55,9 +55,9 @@ def publish_task(args):
         publish(slugify(args.task), only=args.only, manual=args.manual, base=args.base,
                 comment=not args.no_comment)
     except PublishError as error:
-        raise SystemExit(f"\nERROR: {error}")
+        raise SystemExit(f"\nERROR: {error}") from None
     except KeyboardInterrupt:
-        raise SystemExit("\nCancelled.")
+        raise SystemExit("\nCancelled.") from None
 
 
 def main():

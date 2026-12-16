@@ -27,9 +27,9 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import contextmanager
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
@@ -257,7 +257,7 @@ class ApplicationRunner:
 
     # -- lifecycle -----------------------------------------------------------
 
-    def __enter__(self) -> "ApplicationRunner":
+    def __enter__(self) -> ApplicationRunner:
         try:
             self.start()
         except BaseException:
@@ -302,7 +302,7 @@ class ApplicationRunner:
                         continue
                     print(f"[runner] Stopping {app.spec.name} (pid {app.process.pid})", flush=True)
                     _stop_group(app.process)
-                except Exception as error:  # keep stopping the others
+                except Exception as error:  # noqa: BLE001 — one failure must not stop the others
                     print(f"[runner] Could not stop {app.spec.name}: {error}", file=sys.stderr)
             self.running.clear()
 
@@ -324,6 +324,7 @@ class ApplicationRunner:
             spec.database_check,
             cwd=spec.worktree,
             env=env,
+            check=False,
             capture_output=True,
             text=True,
             timeout=120,

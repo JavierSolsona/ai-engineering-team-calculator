@@ -139,7 +139,7 @@ def decide(test_results: dict, report: dict) -> dict:
             "recommended_fix": "Make the application start and pass its health check.",
             "source": "automated",
         }
-        (issues[issue["repository"]] if issue["repository"] in issues else environment).append(issue)
+        issues.get(issue["repository"], environment).append(issue)
 
     for check in test_results.get("checks", []):
         if check["passed"] or check["exit_code"] is None:

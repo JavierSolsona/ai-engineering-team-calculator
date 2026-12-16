@@ -275,18 +275,27 @@ def _run_unattended(prompt: str, cwd: Path, extra_dirs: list[Path], config: dict
         "result_text": (result or {}).get("result", ""),
         "status": status,
         "denied": [
-            f"{d.get('tool_name')}: {(d.get('tool_input') or {}).get('command') or (d.get('tool_input') or {}).get('file_path') or ''}"
+            f"{d.get('tool_name')}: {_denied_target(d)}"
             for d in denials
         ],
     }
     return outcome
 
 
+def _denied_target(denial: dict) -> str:
+    data = denial.get("tool_input") or {}
+    return data.get("command") or data.get("file_path") or ""
+
+
+def _transcript_tail(transcript: str) -> str:
+    return Path(transcript).read_text(encoding="utf-8", errors="replace")[-500:]
+
+
 def _problem(outcome: dict) -> str | None:
     if outcome["timed_out"]:
         return "the agent hit the time limit and was stopped"
     if outcome["result_error"] or outcome["exit_code"] != 0:
-        text = outcome["result_text"] or open(outcome["transcript"]).read()[-500:]
+        text = outcome["result_text"] or _transcript_tail(outcome["transcript"])
         return f"Claude Code ended with an error (exit {outcome['exit_code']}): {text[:500]}"
     status = outcome["status"]
     if isinstance(status, dict) and status.get("status") == "blocked":
