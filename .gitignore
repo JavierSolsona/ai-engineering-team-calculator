@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Task worktrees: separate Git repos with their own databases and .env files
+workspaces/
+
+# Saved workflow progress (LangGraph checkpoints)
+state/
+
+# Task folders: keep only the design documents; everything else is logs/state
+tasks/*/*
+!tasks/*/feature.md
+!tasks/*/implementation-plan.md
+!tasks/*/api-contract.md
+!tasks/*/final-review.md
+
+# Secrets / local settings
+.env
+.env.*
+!.env.example
+*.sqlite3
