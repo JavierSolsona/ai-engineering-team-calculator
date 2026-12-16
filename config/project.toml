@@ -1,0 +1,252 @@
+[project]
+name = "AI calculator"
+
+# Repository paths. A relative path is relative to this project's folder
+# (the default expects the two repos next to it); `~` and $VARS are expanded.
+# Override per machine without editing this file:
+#   AI_TEAM_BACKEND_REPO=/path/to/backend  AI_TEAM_FRONTEND_REPO=/path/to/frontend
+[repositories.backend]
+path = "../ai-calculator-back"
+
+[repositories.frontend]
+path = "../ai-calculator-front"
+
+# ---------------------------------------------------------------------------
+# Applications started by application_runner.py from the task worktrees.
+# Commands are argument lists (no shell). They run with the worktree as cwd.
+# ---------------------------------------------------------------------------
+
+[applications.backend]
+# Run once before starting (dependency install + migrations on the
+# worktree's own SQLite database). Never resets or deletes data.
+setup = [
+    ["uv", "sync"],
+    ["uv", "run", "python", "manage.py", "migrate", "--noinput"],
+]
+# Prints the effective SQLite path; the runner refuses to continue unless it
+# is inside the task worktree (protects the original repository's database).
+database_check = [
+    "uv", "run", "python", "manage.py", "shell", "-c",
+    "from django.conf import settings; print(settings.DATABASES['default']['NAME'])",
+]
+command = ["uv", "run", "python", "manage.py", "runserver", "127.0.0.1:8000", "--noreload"]
+health_url = "http://127.0.0.1:8000/api/health/"
+
+# Docker mode: used instead of the local setup above when the worktree has this
+# compose file. The stack's own healthchecks and entrypoint handle the database
+# wait and migrations. Stopped with `stop` (never `down -v`): containers and the
+# database volume are kept. All worktrees share the compose project name set in
+# the file (one database for everything), so only one task can run at a time.
+[applications.backend.docker]
+compose_file = "docker-compose.yml"
+setup = [["uv", "sync"]]   # host virtualenv, for the checks that run on the host
+up = ["docker", "compose", "up", "--build", "--detach", "--wait", "--wait-timeout", "300"]
+stop = ["docker", "compose", "stop"]
+logs = ["docker", "compose", "logs", "--no-color", "--tail", "300"]
+ports = ["tcp://127.0.0.1:5432"]   # also checked free before starting (PostgreSQL)
+up_timeout_seconds = 900           # includes building the images the first time
+
+[applications.backend.env]
+# Used when the worktree has no .env file. Real environment and .env win.
+DJANGO_DEBUG = "true"
+
+[applications.frontend]
+setup = [
+    ["pnpm", "install", "--frozen-lockfile"],
+]
+command = ["pnpm", "exec", "vite", "--host", "127.0.0.1", "--port", "5173", "--strictPort"]
+health_url = "http://127.0.0.1:5173/"
+
+[applications.frontend.docker]
+compose_file = "docker-compose.yml"
+setup = [["pnpm", "install", "--frozen-lockfile"]]   # host node_modules, for host checks
+up = ["docker", "compose", "up", "--build", "--detach", "--wait", "--wait-timeout", "300"]
+stop = ["docker", "compose", "stop"]
+logs = ["docker", "compose", "logs", "--no-color", "--tail", "300"]
+up_timeout_seconds = 900
+
+# ---------------------------------------------------------------------------
+# Automated checks. Pass/fail comes only from the command exit code.
+# requires_apps = true -> backend and frontend are started first.
+# Each check inherits the env of its repository's application.
+# ---------------------------------------------------------------------------
+
+[[checks]]
+name = "backend-tests"
+repository = "backend"
+command = ["uv", "run", "python", "manage.py", "test"]
+requires_apps = true   # needs the database (PostgreSQL runs in the backend's Docker stack)
+
+[[checks]]
+name = "frontend-lint"
+repository = "frontend"
+command = ["pnpm", "run", "lint"]
+
+[[checks]]
+name = "frontend-typecheck"
+repository = "frontend"
+command = ["pnpm", "run", "typecheck"]
+
+[[checks]]
+name = "frontend-unit-tests"
+repository = "frontend"
+command = ["pnpm", "run", "test"]
+
+[[checks]]
+name = "frontend-build"
+repository = "frontend"
+command = ["pnpm", "run", "build"]
+# vite.config.ts refuses production builds without a backend URL. This check
+# only proves the bundle compiles, so use the same placeholder as the frontend CI.
+# Never deploy the dist/ produced by this check.
+env = { VITE_API_BASE_URL = "https://api.example.invalid" }
+
+[[checks]]
+name = "e2e-mocked"
+repository = "frontend"
+# "chromium" project: backend mocked; skips *.live.spec.ts (same as pnpm test:e2e)
+command = ["pnpm", "exec", "playwright", "test", "--project", "chromium"]
+requires_apps = true
+
+[[checks]]
+name = "e2e-live"
+repository = "frontend"
+# "live" project: only *.live.spec.ts, against the real backend (same as pnpm test:e2e:live)
+command = ["pnpm", "exec", "playwright", "test", "--project", "live"]
+requires_apps = true
+
+[qa]
+browser = "chromium"
+max_rework_attempts = 2
+startup_timeout_seconds = 90
+check_timeout_seconds = 600
+
+[publish]
+# main.py publish: model for the AI-drafted commit message / PR text
+# (default: your Claude Code default model).
+# model = "sonnet"
+
+[agents]
+# Stop an unattended agent after this long and ask you what to do.
+timeout_minutes = 60
+
+# Never passed to any agent (ssh-agent access, license keys, ...).
+strip_env = [
+    "SSH_AUTH_SOCK",
+    "GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN",
+]
+
+# Always denied, for every agent (on top of your normal Claude Code settings).
+# Instructions alone are not a boundary.
+disallowed_tools = [
+    "Bash(git commit:*)",
+    "Bash(git push:*)",
+    "Bash(git merge:*)",
+    "Bash(git rebase:*)",
+    "Bash(git reset:*)",
+    "Bash(git checkout:*)",
+    "Bash(git restore:*)",
+    "Bash(git switch:*)",
+    "Bash(git branch:*)",
+    "Bash(git worktree:*)",
+    "Bash(git clean:*)",
+    "Bash(git stash:*)",
+    "Bash(git pull:*)",
+    "Bash(git fetch:*)",
+    "Bash(gh:*)",
+    "Bash(rm -rf:*)",
+    "Bash(sudo:*)",
+    # Docker: never delete the database volume or other containers/images.
+    # (Prefix rules can't catch every flag order; the workflow also stops if a
+    # Docker volume disappears during an agent's run.)
+    "Bash(docker compose down -v:*)",
+    "Bash(docker compose down --volumes:*)",
+    "Bash(docker compose rm:*)",
+    "Bash(docker volume:*)",
+    "Bash(docker system:*)",
+    "Bash(docker rm:*)",
+    "Bash(docker rmi:*)",
+    "Bash(docker image prune:*)",
+    "Bash(docker container prune:*)",
+    # Credentials: also blocks Grep and `cat` on these paths (tested).
+    "Read(~/.ssh/**)",
+    "Read(~/.config/gh/**)",
+    "Read(~/.aws/**)",
+    "Read(~/.gnupg/**)",
+    "Read(~/.docker/**)",
+    "Read(~/.netrc)",
+    "Read(~/.npmrc)",
+    "Read(~/.pypirc)",
+    "Read(**/.env)",
+    "Read(**/.env.local)",
+    "Read(**/.env.*.local)",
+]
+
+# Per role:
+#   unattended = true  -> runs with `claude -p` and ends by itself (no /exit).
+#                         Nothing can be approved during the run: file edits are
+#                         allowed only inside the agent's folders, and only the
+#                         commands in allowed_tools run. Everything else is denied.
+#   unattended = false -> normal interactive session; type /exit when done.
+#   model = "..."      -> optional model for unattended runs (default: your CLI default).
+# Allowed commands like `uv run` / `pnpm exec` can run any code: the allowlist
+# prevents accidents, the Git and file guards check the result after each agent.
+
+[agents.roles.project_manager]
+unattended = false
+
+[agents.roles.backend]
+unattended = true
+allowed_tools = [
+    "Read", "Glob", "Grep",
+    "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(grep:*)",
+    "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)",
+    "Bash(uv run:*)", "Bash(uv sync:*)", "Bash(uv add:*)", "Bash(uv remove:*)", "Bash(uv lock:*)",
+    "Bash(curl:*)",
+    "Bash(docker compose up:*)", "Bash(docker compose down:*)", "Bash(docker compose build:*)",
+    "Bash(docker compose ps:*)", "Bash(docker compose logs:*)", "Bash(docker compose config:*)",
+    "Bash(docker compose exec:*)", "Bash(docker ps:*)",
+]
+
+[agents.roles.frontend]
+unattended = true
+allowed_tools = [
+    "Read", "Glob", "Grep",
+    "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(grep:*)",
+    "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)",
+    "Bash(pnpm install:*)", "Bash(pnpm add:*)", "Bash(pnpm remove:*)",
+    "Bash(pnpm run:*)", "Bash(pnpm exec:*)", "Bash(pnpm test:*)",
+    "Bash(pnpm lint:*)", "Bash(pnpm typecheck:*)", "Bash(pnpm build:*)",
+    "Bash(curl:*)",
+    "Bash(docker compose up:*)", "Bash(docker compose down:*)", "Bash(docker compose build:*)",
+    "Bash(docker compose ps:*)", "Bash(docker compose logs:*)", "Bash(docker compose config:*)",
+    "Bash(docker compose exec:*)", "Bash(docker ps:*)",
+]
+
+[agents.roles.qa]
+unattended = true
+allowed_tools = [
+    "Read", "Glob", "Grep",
+    "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(grep:*)",
+    "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)",
+    "Bash(uv run:*)", "Bash(pnpm --dir:*)",
+    "Bash(curl:*)",
+    "Bash(docker compose ps:*)", "Bash(docker compose logs:*)", "Bash(docker compose config:*)",
+    "Bash(docker ps:*)",
+]
+
+[agents.roles.code_reviewer]
+# Reads the diff after the automated tests, before QA (same pass). Findings with a
+# severity listed in blocking_severities go back to the developers (together with
+# QA's issues); the others are listed as suggestions in the final review.
+# Default if omitted: ["critical", "major"].
+enabled = true
+blocking_severities = ["critical", "major", "minor"]
+unattended = true
+# model = "opus"   # optional
+allowed_tools = [
+    "Read", "Glob", "Grep",
+    "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(grep:*)",
+    "Bash(docker compose ps:*)", "Bash(docker compose logs:*)", "Bash(docker compose config:*)",
+    "Bash(docker ps:*)",
+]
