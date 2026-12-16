@@ -4,7 +4,8 @@ The orchestrator (never an agent) talks to GitHub, read-only, through your
 logged-in `gh` CLI. Agents receive the comments as text and never get GitHub
 access. Nothing is ever posted to GitHub.
 
-What is fetched per PR (bots are ignored):
+What is fetched per PR (bots, and the update comments `main.py publish` posts
+for you, are ignored):
 - unresolved review threads (file/line comments, with all replies),
 - review summaries with a body (COMMENTED / CHANGES_REQUESTED),
 - conversation comments on the PR.
@@ -24,6 +25,10 @@ from pathlib import Path
 
 from git_utils import git_ok
 from team_config import TaskPaths
+
+# Hidden marker in the update comment `main.py publish` posts as you. Without it,
+# the next review round would read your own update comment as reviewer feedback.
+UPDATE_COMMENT_MARKER = "<!-- ai-engineering-team: update comment -->"
 
 PR_URL = re.compile(r"https://github\.com/([^/]+)/([^/]+)/pull/(\d+)")
 REMOTE = re.compile(r"github\.com[:/]([^/]+)/(.+?)(?:\.git)?/?$")
@@ -186,7 +191,8 @@ def feedback_items(pr: dict) -> list[dict]:
                 "last_at": review["submittedAt"],
             })
     for comment in pr["comments"]["nodes"]:
-        if comment["body"].strip() and _human(comment["author"]):
+        if comment["body"].strip() and _human(comment["author"]) \
+                and UPDATE_COMMENT_MARKER not in comment["body"]:
             items.append({
                 "kind": "comment",
                 "key": comment["url"],
@@ -249,6 +255,18 @@ def mark_handled(paths: TaskPaths, issues: list[dict]) -> None:
 
 def load_followups(paths: TaskPaths, repository: str) -> list[dict]:
     return _load(followups_path(paths), {}).get(repository, [])
+
+
+def add_followups(paths: TaskPaths, repository: str, followups: list[dict]) -> None:
+    """Append new follow-ups, skipping ones already pending.
+
+    IDs (QA-1, CR-1, TEST-x) restart in every report, so the same id from another
+    round can be a different problem: only the same id *and* title counts as known.
+    """
+    existing = load_followups(paths, repository)
+    known = {(f["id"], f.get("title")) for f in existing}
+    set_followups(paths, repository,
+                  existing + [f for f in followups if (f["id"], f.get("title")) not in known])
 
 
 def set_followups(paths: TaskPaths, repository: str, issues: list[dict]) -> None:

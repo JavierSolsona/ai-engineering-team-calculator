@@ -207,6 +207,17 @@ def _kill_now(process: subprocess.Popen) -> None:
                 pass
 
 
+def read_status(status_path: Path) -> dict | None:
+    """The agent's status file, or None if it is missing, not JSON, or not a JSON object."""
+    if not status_path.is_file():
+        return None
+    try:
+        status = json.loads(status_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    return status if isinstance(status, dict) else None
+
+
 def _run_unattended(prompt: str, cwd: Path, extra_dirs: list[Path], config: dict,
                     role_key: str, label: str, log_dir: Path, status_path: Path) -> dict:
     settings = role_config(role_key, config)
@@ -257,12 +268,7 @@ def _run_unattended(prompt: str, cwd: Path, extra_dirs: list[Path], config: dict
             timer.cancel()
             _kill(process)  # Ctrl-C / errors: never leave the agent running
 
-    status = None
-    if status_path.is_file():
-        try:
-            status = json.loads(status_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            status = None
+    status = read_status(status_path)
 
     denials = (result or {}).get("permission_denials") or []
     outcome = {

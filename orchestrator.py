@@ -47,7 +47,7 @@ from application_runner import (
     install_signal_handlers,
     stop_compose_stacks,
 )
-from git_utils import git, git_snapshot
+from git_utils import git, git_snapshot, untracked_files
 from team_config import (
     REPOSITORIES,
     ROOT,
@@ -168,7 +168,7 @@ def protected_snapshot(state: WorkflowState, *, include_plan: bool, locked: list
         diff = subprocess.run(
             ["git", "diff", "HEAD", "--binary"], cwd=worktree, capture_output=True, check=True
         ).stdout
-        untracked = git(["ls-files", "--others", "--exclude-standard"], worktree).splitlines()
+        untracked = untracked_files(worktree)
         contents = b"".join(
             name.encode() + (worktree / name).read_bytes()
             for name in sorted(untracked)
@@ -1088,11 +1088,16 @@ def qa_decision(state: WorkflowState):
         print("Environment problem (not fixable by developers); stopping rework.")
         return {**update, "next_step": "final_review"}
 
+    next_step = qa_report.rework_target(issues, scope_of(state))
+    if next_step is None:
+        print("Not passed, but no in-scope repository has a blocking issue to fix (for example "
+              "QA said fail with only minor issues); stopping rework.")
+        return {**update, "next_step": "final_review"}
+
     if attempts >= max_attempts:
         print(f"Reached the limit of {max_attempts} automatic rework attempts.")
         return {**update, "next_step": "final_review"}
 
-    next_step = "backend" if issues["backend"] else "frontend"
     print(f"Starting automatic rework attempt {attempts + 1}/{max_attempts} -> {next_step}")
     return {**update, "next_step": next_step, "rework_attempts": attempts + 1}
 
@@ -1213,9 +1218,7 @@ def _final_review_round(state: WorkflowState):
                 f"adapt the {origin} side. " + issue.get("original_fix", issue["recommended_fix"]),
             })
     for repository, followups in new_followups.items():
-        existing = pr_review.load_followups(paths, repository)
-        known = {f["id"] for f in existing}
-        pr_review.set_followups(paths, repository, existing + [f for f in followups if f["id"] not in known])
+        pr_review.add_followups(paths, repository, followups)
 
     lines = [
         f"# Review round {state['review_number']} — {state['task']}",
@@ -1245,7 +1248,8 @@ def _final_review_round(state: WorkflowState):
         lines += [f"- [{i['id']}]({i['url']}): {' '.join(status[i['id']]['note'].split())}" for i in answers]
     else:
         lines.append("No comments need an answer.")
-    lines.append("For fixed comments, reply after pushing (for example \"Fixed in <commit>\").")
+    lines.append("For fixed comments, reply after pushing (for example \"Fixed in <commit>\") and "
+                 "resolve the thread: an unresolved thread with a new reply is sent again next round.")
 
     if any(i.get("source") == "followup" for i in items):
         lines += ["", "## Follow-ups included in this round", ""]

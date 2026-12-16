@@ -49,12 +49,13 @@ def clean_task(args):
 
 
 def publish_task(args):
+    from git_utils import GitError
     from publisher import PublishError, publish
 
     try:
         publish(slugify(args.task), only=args.only, manual=args.manual, base=args.base,
                 comment=not args.no_comment)
-    except PublishError as error:
+    except (PublishError, GitError) as error:
         raise SystemExit(f"\nERROR: {error}") from None
     except KeyboardInterrupt:
         raise SystemExit("\nCancelled.") from None

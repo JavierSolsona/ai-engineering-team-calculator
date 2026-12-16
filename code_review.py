@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from git_utils import git, git_run
+from git_utils import git, git_run, untracked_files
 from qa_report import BLOCKING, REPOSITORIES, SEVERITIES
 from team_config import load_config
 
@@ -163,7 +163,7 @@ def write_diff(worktree: Path, base: str, destination: Path) -> int:
     """Write `base` → working tree (committed + uncommitted + new files). Returns its size."""
     # git_run(...).stdout, not git(): a diff keeps its leading/trailing whitespace
     diff = git_run(["diff", base, "--stat"], worktree).stdout + "\n" + git_run(["diff", base], worktree).stdout
-    for name in git(["ls-files", "--others", "--exclude-standard"], worktree).splitlines():
+    for name in untracked_files(worktree):
         path = worktree / name
         if not path.is_file():
             continue

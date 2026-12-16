@@ -118,6 +118,12 @@ def load(path: Path, review_ids: list[str] | None = None) -> tuple[dict | None, 
     return (report if not errors else None), errors
 
 
+def rework_target(issues: dict[str, list[dict]], scope: list[str]) -> str | None:
+    """Repository to send back for rework: the first in scope (backend first) that has
+    blocking issues, or None if none has (then rework would have nothing to fix)."""
+    return next((repository for repository in scope if issues.get(repository)), None)
+
+
 def decide(test_results: dict, report: dict) -> dict:
     """Combine real test outcomes with the QA report.
 
@@ -134,7 +140,7 @@ def decide(test_results: dict, report: dict) -> dict:
             "id": "TEST-startup",
             "repository": startup.get("repository"),
             "severity": "critical",
-            "title": "Application failed to start",
+            "title": "Application failed to start or stopped during the checks",
             "evidence": startup["message"],
             "recommended_fix": "Make the application start and pass its health check.",
             "source": "automated",

@@ -22,8 +22,12 @@ Then, for each repository (backend first):
    hooks), `git push -u origin <branch>`, and `gh pr create --draft` if the
    branch has no open PR. If it has one, the push updates it.
 
-It never merges, never marks a PR ready, never posts comments, never uses
---no-verify, and strips any Co-Authored-By / "Generated with" lines.
+After a review round, it can also post one update comment on the existing PR
+(the round's results; you edit it first, and an empty comment posts nothing).
+That comment carries a hidden marker, so later review rounds don't read it as
+feedback. It never merges, never marks a PR ready, never replies in review
+threads, never uses --no-verify, and strips any Co-Authored-By / "Generated
+with" lines.
 """
 
 from __future__ import annotations
@@ -38,6 +42,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
+from git_utils import tracked_changes, untracked_files
 from team_config import REPOSITORIES, load_config, task_paths
 
 MAX_DIFF_CHARS = 60_000
@@ -193,9 +198,7 @@ def known_issues_section(summary: Path | None) -> str:
 
 
 def changed_files(worktree: Path) -> list[str]:
-    tracked = run(["git", "diff", "HEAD", "--name-status"], worktree).splitlines()
-    untracked = run(["git", "ls-files", "--others", "--exclude-standard"], worktree).splitlines()
-    return tracked + [f"A\t{name}" for name in untracked]
+    return tracked_changes(worktree) + [f"A\t{name}" for name in untracked_files(worktree)]
 
 
 def remote_state(worktree: Path, branch: str) -> dict:
@@ -228,7 +231,7 @@ def diff_text(worktree: Path) -> str:
     exclude = [f":(exclude){name}" for name in LOCKFILES]
     diff = run(["git", "diff", "HEAD", "--stat"], worktree) + "\n\n"
     diff += run(["git", "diff", "HEAD", "--patch", "--", ".", *exclude], worktree)
-    for name in run(["git", "ls-files", "--others", "--exclude-standard"], worktree).splitlines():
+    for name in untracked_files(worktree):
         path = worktree / name
         if SENSITIVE.search(name) or not path.is_file() or path.stat().st_size > 50_000:
             diff += f"\n\nNew file {name} (content not shown)"
@@ -543,6 +546,13 @@ def publish_repository(task: str, repository: str, *, manual: bool, base: str | 
     steps = [s for s, on in (("Commit", need_commit), ("push", need_push),
                              ("create the draft PR", need_pr),
                              (f"comment on PR #{pr['number'] if pr else ''}", post_comment)) if on]
+    if not steps:
+        # Only the update comment was pending and you emptied it: nothing to do, and the
+        # rounds count as announced so the same comment is not offered again.
+        if rounds:
+            mark_announced(paths.task_dir, repository, [r["round"] for r in rounds])
+        print("Nothing to commit, push or post.")
+        return
     question = ", ".join(steps[:-1]) + (" and " if len(steps) > 1 else "") + steps[-1]
     if not ask(question[0].upper() + question[1:] + "?"):
         print("Cancelled. Nothing was committed, pushed or posted.")
@@ -590,7 +600,9 @@ def publish_repository(task: str, repository: str, *, manual: bool, base: str | 
         print(f"\nPushed. The PR is updated: {pr['url']}" if need_push else f"\nPR: {pr['url']}")
 
     if post_comment:
-        body = texts["comment"].replace(COMMITS_TOKEN, commits_text)
+        from pr_review import UPDATE_COMMENT_MARKER
+
+        body = texts["comment"].replace(COMMITS_TOKEN, commits_text) + "\n\n" + UPDATE_COMMENT_MARKER
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
             f.write(body + "\n")
             comment_file = f.name

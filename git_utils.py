@@ -35,6 +35,25 @@ def git_ok(args: list[str], cwd: Path) -> bool:
     return git_run(args, cwd, check=False).returncode == 0
 
 
+def untracked_files(worktree: Path) -> list[str]:
+    """New files Git doesn't ignore. NUL-separated (-z), so names with non-ASCII or
+    special characters come back as real paths instead of Git's quoted form."""
+    output = git_run(["ls-files", "-z", "--others", "--exclude-standard"], worktree).stdout
+    return [name for name in output.split("\0") if name]
+
+
+def tracked_changes(worktree: Path) -> list[str]:
+    """`git diff HEAD --name-status` lines ("M<TAB>path", "R100<TAB>old<TAB>new"), with real paths."""
+    fields = git_run(["diff", "HEAD", "--name-status", "-z"], worktree).stdout.split("\0")
+    lines, i = [], 0
+    while i < len(fields) and fields[i]:
+        status = fields[i]
+        count = 2 if status[0] in "RC" else 1  # renames and copies list the old and the new path
+        lines.append("\t".join([status, *fields[i + 1:i + 1 + count]]))
+        i += 1 + count
+    return lines
+
+
 def branch_exists(branch: str, repository: Path) -> bool:
     return git_ok(["rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"], repository)
 

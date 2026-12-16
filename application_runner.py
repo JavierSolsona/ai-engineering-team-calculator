@@ -425,19 +425,24 @@ class ApplicationRunner:
         )
 
     def assert_alive(self) -> None:
+        """Raise ApplicationError, naming the app's repository, if an app died."""
         for app in self.running:
             if app.spec.docker:
                 if not is_healthy(app.spec.health_url):
-                    raise ApplicationError(
+                    error = ApplicationError(
                         f"{app.spec.name} (Docker) is no longer healthy at {app.spec.health_url}.\n"
                         f"{tail(app.log_path)}"
                     )
+                    error.repository = app.spec.name  # used to route QA rework, as at startup
+                    raise error
                 continue
             if app.process.poll() is not None:
-                raise ApplicationError(
+                error = ApplicationError(
                     f"{app.spec.name} stopped unexpectedly (status {app.process.returncode}).\n"
                     f"{tail(app.log_path)}"
                 )
+                error.repository = app.spec.name  # used to route QA rework, as at startup
+                raise error
 
 
 def stop_compose_stacks(task: str) -> list[str]:

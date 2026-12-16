@@ -579,8 +579,10 @@ preflight → read PR(s) → Backend and/or Frontend fix → tests → code revi
    - review summaries with text ("Comment" / "Request changes"),
    - comments in the PR conversation.
 
-   Bots are ignored. Resolved threads are ignored. Feedback already handled in
-   an earlier round is skipped unless someone added a new reply.
+   Bots are ignored. Resolved threads are ignored. The update comments
+   `main.py publish` posts for you carry a hidden marker and are ignored too.
+   Feedback already handled in an earlier round is skipped unless someone added
+   a new reply, so resolve a thread once it's fixed.
    Saved to `tasks/<task>/reviews/review-<n>/review-comments.md`.
 2. **Developers fix.** Backend comments go to the Backend Developer, frontend
    comments to the Frontend Developer; each gets a **CODE REVIEW FEEDBACK**
@@ -1014,6 +1016,7 @@ What the tests cover:
 | `test_workspace.py` | `main.py start`: everything is created, or (on error or Ctrl-C) nothing is left behind |
 | `test_cleanup.py` | What `main.py clean` plans: blockers, kept branches, what `--force` loses |
 | `test_publisher.py` | Sensitive-file detection, AI attribution removal, the tests line of the PR comment |
+| `test_review_fixes.py` | Fixes from the PR #1 review: own update comment ignored, rework stays in scope, follow-up ids, crashes routed to the developer, bad status files, non-ASCII file names |
 | `test_git_utils.py`, `test_team_config.py` | Git helpers, slugs, repository paths and `AI_TEAM_*_REPO`, relative paths in shared documents |
 
 The tests create their own temporary Git repositories and task folders; they never touch
