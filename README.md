@@ -36,6 +36,7 @@ commits as you, pushes, and opens a draft PR, with an AI-drafted message you edi
 10. [Where everything is](#10-where-everything-is)
 11. [Safety rules](#11-safety-rules)
 12. [Troubleshooting](#12-troubleshooting)
+13. [Development: tests and linter](#13-development-tests-and-linter)
 
 ---
 
@@ -867,6 +868,7 @@ ai-engineering-team/
 ├── main.py                    start a task / open one developer / publish / clean
 ├── workspace.py               main.py start: worktrees, branches, feature.md, prompts, manifest
 ├── git_utils.py               shared git helpers + the Git snapshot used as a guard
+├── tests/                     unit tests (pytest); throwaway Git repos, never the real ones
 ├── publisher.py               main.py publish: checks, AI draft, commit, push, draft PR
 ├── cleanup.py                 main.py clean: remove worktrees, merged branches, records
 ├── orchestrator.py            the LangGraph workflow (feature runs + review rounds)
@@ -986,3 +988,32 @@ ai-engineering-team/
 | `DJANGO_SECRET_KEY must be set` | Your worktree `.env` has `DJANGO_DEBUG` off; set `DJANGO_DEBUG=true` there or remove the `.env`. |
 | Playwright: `Executable doesn't exist` | In the frontend: `pnpm exec playwright install chromium`. |
 | A check fails and you want details | Open `runs/run-<n>/test-results.md` and the log listed for the check. |
+
+---
+
+## 13. Development: tests and linter
+
+`uv sync` installs the dev tools too (`pytest`, `ruff`, in `[dependency-groups] dev`).
+Run both before every commit:
+
+```bash
+uv run ruff check .        # linter (rules in pyproject.toml [tool.ruff])
+uv run pytest              # unit tests in tests/
+```
+
+What the tests cover:
+
+| File | What it pins down |
+|---|---|
+| `test_qa_report.py` | The pass/fail rule: a failed command always fails the run; QA can only make it stricter; report validation |
+| `test_code_review.py` | Report validation, blocking vs suggestion, configured severities, the diff given to the reviewer |
+| `test_workspace.py` | `main.py start`: everything is created, or (on error or Ctrl-C) nothing is left behind |
+| `test_cleanup.py` | What `main.py clean` plans: blockers, kept branches, what `--force` loses |
+| `test_publisher.py` | Sensitive-file detection, AI attribution removal, the tests line of the PR comment |
+| `test_git_utils.py`, `test_team_config.py` | Git helpers, slugs, repository paths and `AI_TEAM_*_REPO`, relative paths in shared documents |
+
+The tests create their own temporary Git repositories and task folders; they never touch
+your repositories, `tasks/` or `workspaces/`, and they don't call Claude, GitHub or Docker.
+Lint rules: pycodestyle, pyflakes, import order, bugbear, pyupgrade, simplify, no blind
+`except Exception` (deliberate ones are marked `# noqa: BLE001` with the reason), and
+`subprocess.run` must say `check=`.
