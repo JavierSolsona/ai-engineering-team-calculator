@@ -1001,6 +1001,10 @@ uv run ruff check .        # linter (rules in pyproject.toml [tool.ruff])
 uv run pytest              # unit tests in tests/
 ```
 
+GitHub Actions runs the same two commands on every pull request and on pushes to
+`main` (`.github/workflows/ci.yml`, job `checks`). Make that check required in the
+repository's ruleset for `main` so a failing PR cannot be merged.
+
 What the tests cover:
 
 | File | What it pins down |
