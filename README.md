@@ -1,8 +1,10 @@
 # AI Engineering Team
 
 A local "AI engineering team" that implements features across two Git
-repositories — the Django backend (`ai-calculator-back`) and the React
-frontend (`ai-calculator-front`) — using **your own logged-in Claude Code CLI**.
+repositories — the Django backend
+([`ai-calculator-back`](https://github.com/JavierSolsona/ai-calculator-back)) and the React
+frontend ([`ai-calculator-front`](https://github.com/JavierSolsona/ai-calculator-front)) —
+using **your own logged-in Claude Code CLI**.
 
 | Role | Works in | Produces | Runs |
 |---|---|---|---|
@@ -46,9 +48,18 @@ Directory layout (this project is a sibling of the two repositories):
 
 ```text
 <your folder>/
-├── ai-engineering-team/     ← this project
-├── ai-calculator-back/      ← Django backend (Git repo)
-└── ai-calculator-front/     ← React frontend (Git repo)
+├── ai-engineering-team-calculator/  ← this project
+├── ai-calculator-back/              ← Django backend (Git repo)
+└── ai-calculator-front/             ← React frontend (Git repo)
+```
+
+Clone all three side by side:
+
+```bash
+mkdir <your folder> && cd <your folder>
+git clone https://github.com/JavierSolsona/ai-engineering-team-calculator.git
+git clone https://github.com/JavierSolsona/ai-calculator-back.git
+git clone https://github.com/JavierSolsona/ai-calculator-front.git
 ```
 
 | Tool | Check | Used for |
@@ -63,7 +74,7 @@ Directory layout (this project is a sibling of the two repositories):
 Install this project's dependencies once:
 
 ```bash
-cd <your folder>/ai-engineering-team
+cd <your folder>/ai-engineering-team-calculator
 uv sync
 ```
 
@@ -865,7 +876,7 @@ developer so the test runner gets free ports.
 ## 10. Where everything is
 
 ```text
-ai-engineering-team/
+ai-engineering-team-calculator/
 ├── config/project.toml        configuration
 ├── main.py                    start a task / open one developer / publish / clean
 ├── workspace.py               main.py start: worktrees, branches, feature.md, prompts, manifest

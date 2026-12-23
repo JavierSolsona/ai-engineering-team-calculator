@@ -28,7 +28,7 @@ from team_config import TaskPaths
 
 # Hidden marker in the update comment `main.py publish` posts as you. Without it,
 # the next review round would read your own update comment as reviewer feedback.
-UPDATE_COMMENT_MARKER = "<!-- ai-engineering-team: update comment -->"
+UPDATE_COMMENT_MARKER = "<!-- ai-engineering-team-calculator: update comment -->"
 
 PR_URL = re.compile(r"https://github\.com/([^/]+)/([^/]+)/pull/(\d+)")
 REMOTE = re.compile(r"github\.com[:/]([^/]+)/(.+?)(?:\.git)?/?$")
