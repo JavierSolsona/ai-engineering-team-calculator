@@ -22,6 +22,48 @@ review feedback**. **You** approve the plan and review the results; agents
 never commit, push or touch GitHub. When you're happy, `main.py publish`
 commits as you, pushes, and opens a draft PR, with an AI-drafted message you edit.
 
+## How it works
+
+```mermaid
+flowchart TD
+    request([Feature request]) --> pm[Project Manager]
+    pm --> approve{I approve the plan?}
+    approve -->|Yes| backend[Backend Developer]
+    backend --> frontend[Frontend Developer]
+    frontend --> rt[Run tests]
+    rt --> cr[Code Reviewer]
+    cr --> qa[Quality Assurance]
+    qa --> qad{"Code decides: tests, review and QA"}
+    qad -->|Backend issues| backend
+    qad -->|Frontend issues| frontend
+    qad -->|No issues, or 2 rounds used| fr[Final review]
+    fr --> me{I approve the changes?}
+    me -->|Yes| pub([Commit and pull request])
+
+    classDef agent fill:#dbeafe,stroke:#2563eb,color:#111
+    classDef code fill:#e5e7eb,stroke:#6b7280,color:#111
+    classDef human fill:#fef3c7,stroke:#d97706,color:#111
+    class pm,backend,frontend,cr,qa agent
+    class rt,qad,fr code
+    class approve,me human
+```
+
+Blue: AI agents. Gray: normal code. Yellow: my approval. The work can go back to the developers at most twice.
+
+## Results
+
+| Task | Result | Automatic corrections | Test runs | Checks passed |
+|---|---|---|---|---|
+| Docker setup | Passed | 0 | 3 | 7 of 7 |
+| Utilities | Passed | 1 | 2 | 7 of 7 |
+| Register and login | Passed | 1 | 7 | 7 of 7 |
+| Calculator | Passed | 1 | 5 | 7 of 7 |
+| Expressions with parentheses | Passed | 0 | 1 | 7 of 7 |
+
+The seven checks are: frontend lint, type check, unit tests and build, backend tests, and end-to-end tests with a mocked and a real backend.
+
+Test runs include the ones after changes I requested myself. "Automatic corrections" counts only the ones the workflow started.
+
 ---
 
 ## Contents
