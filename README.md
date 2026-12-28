@@ -22,7 +22,7 @@ review feedback**. **You** approve the plan and review the results; agents
 never commit, push or touch GitHub. When you're happy, `main.py publish`
 commits as you, pushes, and opens a draft PR, with an AI-drafted message you edit.
 
-## Feature generation behaviour
+## How it works
 
 ```mermaid
 flowchart TD
@@ -59,6 +59,8 @@ Blue: AI agents. Gray: normal code. Yellow: my approval. The work can go back to
 | Register and login | Passed | 1 | 7 | 7 of 7 |
 | Calculator | Passed | 1 | 5 | 7 of 7 |
 | Expressions with parentheses | Passed | 0 | 1 | 7 of 7 |
+
+The seven checks are: frontend lint, type check, unit tests and build, backend tests, and end-to-end tests with a mocked and a real backend.
 
 Test runs include the ones after changes I requested myself. "Automatic corrections" counts only the ones the workflow started.
 
